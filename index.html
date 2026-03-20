@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Primitive Unit Cell Identifier</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            cursor: crosshair;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            border-radius: 1rem;
+            background: white;
+        }
+        .pattern-btn:active { transform: scale(0.95); }
+        .btn-active {
+            background-color: #4f46e5 !important;
+            color: white !important;
+            box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.4);
+        }
+        .step-indicator { transition: all 0.3s ease; }
+        .active-step {
+            background-color: #4f46e5;
+            color: white;
+            transform: scale(1.05);
+        }
+        .vec-text {
+            font-family: serif;
+            font-weight: bold;
+            font-style: italic;
+        }
+        .tab-btn {
+            transition: all 0.2s ease;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            color: #4f46e5;
+            border-bottom-color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 font-sans text-slate-800">
+
+    <header class="w-full max-w-5xl mb-6 text-center">
+        <h1 class="text-4xl font-black text-indigo-900 mb-2 tracking-tight">Primitive Unit Cell Identifier</h1>
+        <div class="flex justify-center gap-8 mb-4 border-b border-slate-200">
+            <button onclick="setMode('library')" id="tabLibrary" class="tab-btn active pb-2 font-bold uppercase tracking-widest text-xs">Pattern Library</button>
+            <button onclick="setMode('upload')" id="tabUpload" class="tab-btn pb-2 font-bold uppercase tracking-widest text-xs">Upload Lab</button>
+        </div>
+        <p id="descriptionText" class="text-slate-500 max-w-2xl mx-auto text-sm sm:text-base">
+            Identify the smallest repeating unit by defining its <b>basis vectors</b>. 
+            Drag for the base (<span class="vec-text">a⃗</span>), then click for the tilt (<span class="vec-text">b⃗</span>).
+        </p>
+    </header>
+
+    <main class="w-full max-w-5xl flex flex-col lg:flex-row gap-8">
+        <div class="flex-1 relative">
+            <div id="badge" class="absolute -top-3 -left-3 bg-indigo-600 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest z-10 shadow-lg">Library Mode</div>
+            <canvas id="patternCanvas" class="w-full h-[500px] border-2 border-slate-200"></canvas>
+            
+            <div id="loader" class="absolute inset-0 flex items-center justify-center bg-white/80 rounded-2xl hidden z-30">
+                <div class="flex flex-col items-center gap-3">
+                    <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+                    <p id="loaderText" class="text-xs font-bold text-indigo-600 uppercase tracking-widest">Loading...</p>
+                </div>
+            </div>
+
+            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-white/90 backdrop-blur p-2 rounded-2xl shadow-xl border border-slate-100">
+                <div id="step1" class="step-indicator active-step px-4 py-2 rounded-xl text-[11px] font-bold tracking-wide">1. Set Base (<span class="vec-text">a⃗</span>)</div>
+                <div id="step2" class="step-indicator px-4 py-2 rounded-xl text-[11px] font-bold tracking-wide bg-slate-100 text-slate-400">2. Set Tilt (<span class="vec-text">b⃗</span>)</div>
+            </div>
+
+            <div id="messageBox" class="absolute top-6 left-1/2 -translate-x-1/2 px-8 py-3 rounded-2xl font-bold shadow-2xl transition-all duration-300 opacity-0 pointer-events-none text-white scale-90 translate-y-2 text-center min-w-[200px] z-20"></div>
+        </div>
+
+        <div class="w-full lg:w-80 flex flex-col gap-4">
+            <!-- Library Panel -->
+            <div id="panelLibrary" class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                    <span class="w-2 h-2 bg-indigo-400 rounded-full"></span> Geometry Type
+                </h2>
+                <div class="grid grid-cols-2 gap-2" id="patternGrid">
+                    <button onclick="changePattern('square', this)" class="pattern-btn btn-active p-3 text-xs bg-slate-50 hover:bg-indigo-50 rounded-xl font-bold border border-slate-100 transition-all">Square</button>
+                    <button onclick="changePattern('dots', this)" class="pattern-btn p-3 text-xs bg-slate-50 hover:bg-indigo-50 rounded-xl font-bold border border-slate-100 transition-all">Polka Dots</button>
+                    <button onclick="changePattern('brick', this)" class="pattern-btn p-3 text-xs bg-slate-50 hover:bg-indigo-50 rounded-xl font-bold border border-slate-100 transition-all">Brick Wall</button>
+                    <button onclick="changePattern('hex', this)" class="pattern-btn p-3 text-xs bg-slate-50 hover:bg-indigo-50 rounded-xl font-bold border border-slate-100 transition-all">Honeycomb</button>
+                    <button onclick="changePattern('tri', this)" class="pattern-btn p-3 text-xs bg-slate-50 hover:bg-indigo-50 rounded-xl font-bold border border-slate-100 transition-all">Triangles</button>
+                    <button onclick="changePattern('oblique', this)" class="pattern-btn p-3 text-xs bg-slate-50 hover:bg-indigo-50 rounded-xl font-bold border border-slate-100 transition-all">Slanted</button>
+                    <button id="tileBtn" onclick="changePattern('tile', this)" class="pattern-btn p-3 text-xs bg-slate-900 text-white hover:bg-indigo-600 rounded-xl font-bold border border-slate-800 transition-all col-span-2">Real Tiles Gallery</button>
+                </div>
+            </div>
+
+            <!-- Upload Panel -->
+            <div id="panelUpload" class="hidden bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                    <span class="w-2 h-2 bg-pink-400 rounded-full"></span> User Gallery
+                </h2>
+                <div id="galleryControls" class="hidden mb-4 space-y-2">
+                    <div class="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-slate-400 bg-slate-50 p-2 rounded-lg">
+                        <button onclick="prevUserTile()" class="hover:text-pink-600 transition-colors">Prev</button>
+                        <span id="galleryStatus">Image 1 of 1</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="nextUserTile()" class="hover:text-pink-600 transition-colors">Next</button>
+                            <span class="w-px h-3 bg-slate-200"></span>
+                            <button onclick="deleteUserTile()" class="text-slate-400 hover:text-red-500 transition-colors">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <input type="file" id="fileInput" class="hidden" accept="image/*" multiple onchange="handleFileUpload(event)">
+                <button onclick="document.getElementById('fileInput').click()" class="w-full py-4 bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 mb-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    Add Photos
+                </button>
+                <button id="exportBtn" onclick="exportToLibrary()" class="hidden w-full py-3 bg-pink-50 text-pink-700 hover:bg-pink-100 text-[10px] font-black uppercase tracking-widest rounded-xl border border-pink-200 transition-all flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Export to Practice Library
+                </button>
+            </div>
+
+            <!-- Tool Panel (Visible in Library, Hidden in Upload) -->
+            <div id="panelTools" class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex-1">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Tools</h2>
+                <div class="space-y-2">
+                    <button id="nextBtn" onclick="nextTile()" class="hidden w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-lg transition-colors">Change Material</button>
+                    <button onclick="showHint()" class="w-full py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold rounded-xl border border-amber-200 transition-colors">Show Hint</button>
+                    <button onclick="resetDrawing()" class="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl border border-slate-200 transition-colors">Clear Drawing</button>
+                </div>
+            </div>
+
+            <!-- Scoreboard -->
+            <div class="bg-slate-900 p-5 rounded-3xl text-white shadow-xl relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Mastery Points</p>
+                    <p id="scoreDisplay" class="text-4xl font-black leading-none text-indigo-400">0</p>
+                </div>
+                <div class="absolute -right-4 -bottom-4 w-20 h-20 bg-indigo-500/10 rounded-full"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('patternCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const msgBox = document.getElementById('messageBox');
+        const loader = document.getElementById('loader');
+        const loaderText = document.getElementById('loaderText');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const s1 = document.getElementById('step1');
+        const s2 = document.getElementById('step2');
+        const nextBtn = document.getElementById('nextBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const badge = document.getElementById('badge');
+        const galleryStatus = document.getElementById('galleryStatus');
+        const galleryControls = document.getElementById('galleryControls');
+        const panelTools = document.getElementById('panelTools');
+        
+        let W = 1, H = 1;
+        let state = 0; 
+        let mode = 'library'; 
+        let o = {x: 0, y: 0};
+        let vA = {x: 0, y: 0};
+        let vB = {x: 0, y: 0};
+        let mouse = {x: 0, y: 0};
+        let hint = false;
+        let pat = 'square';
+        let score = 0;
+        let tA = {x: 60, y: 0};
+        let tB = {x: 0, y: 60};
+
+        let userTiles = []; 
+        let userIdx = -1;
+
+        const bg = document.createElement('canvas');
+        bg.width = 1; bg.height = 1;
+        const bgCtx = bg.getContext('2d', { alpha: false });
+
+        const tiles = [
+            { name: 'Mosaic', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916130/Screenshot_2026-02-23_at_10.55.12_PM_xdfdp2.png', a: {x: 0, y: 556}, b: {x: 516, y: 310}, img: null },
+            { name: 'Checkerboard', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916130/Screenshot_2026-02-23_at_10.51.10_PM_arhp4k.png', a: {x: 5, y: 518}, b: {x: 508, y: 5}, img: null },
+            { name: 'Wood', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916131/Screenshot_2026-02-23_at_10.52.38_PM_kqy3tp.png', a: {x: 294, y: -272}, b: {x: -413, y: -403}, img: null },
+            { name: 'Geometric', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916133/Screenshot_2026-02-23_at_10.54.56_PM_xi3hcb.png', a: {x: 327, y: 0}, b: {x: 3, y: 168}, img: null },
+            { name: 'Blue', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916133/Screenshot_2026-02-23_at_10.51.21_PM_evwjzo.png', a: {x: 5, y: 168}, b: {x: 152, y: 5}, img: null },
+            { name: 'Green', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916133/Screenshot_2026-02-23_at_10.51.34_PM_t2gj9m.png', a: {x: 3, y: 296}, b: {x: 291, y: 3}, img: null },
+            { name: 'Lattice', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916134/Screenshot_2026-02-23_at_10.54.11_PM_dcb4o2.png', a: {x: 130, y: -219}, b: {x: -133, y: -216}, img: null },
+            { name: 'Floral', url: 'https://res.cloudinary.com/do8a7zari/image/upload/v1771916134/Screenshot_2026-02-23_at_10.53.30_PM_ypyyvt.png', a: {x: -487, y: 295}, b: {x: 0, y: 593}, img: null }
+        ];
+
+        let idx = -1;
+        let loaded = 0;
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('tabLibrary').classList.toggle('active', mode === 'library');
+            document.getElementById('tabUpload').classList.toggle('active', mode === 'upload');
+            document.getElementById('panelLibrary').classList.toggle('hidden', mode === 'upload');
+            document.getElementById('panelUpload').classList.toggle('hidden', mode === 'library');
+            
+            // Toggle Tools panel visibility
+            panelTools.classList.toggle('hidden', mode === 'upload');
+            
+            // Clean slate when switching modes
+            vA = {x:0, y:0}; vB = {x:0, y:0}; o = {x:0, y:0}; state = 0;
+            updateHUD();
+
+            if (mode === 'upload') {
+                badge.textContent = "Upload Lab";
+                badge.className = badge.className.replace('bg-indigo-600', 'bg-pink-600');
+                if (userTiles.length === 0) {
+                    showMessage("Blank Canvas Ready. Upload images to begin.", "#ec4899");
+                } else {
+                    restoreUserVectors();
+                }
+            } else {
+                badge.textContent = "Library Mode";
+                badge.className = badge.className.replace('bg-pink-600', 'bg-indigo-600');
+            }
+            resize();
+        }
+
+        function handleFileUpload(e) {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            
+            let loadCount = 0;
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        userTiles.push({
+                            name: `User Image ${userTiles.length + 1}`,
+                            img: img,
+                            a: {x: 0, y: 0},
+                            b: {x: 0, y: 0},
+                            origin: {x: 0, y: 0},
+                            calibrated: false
+                        });
+                        loadCount++;
+                        if (loadCount === files.length) {
+                            userIdx = userTiles.length - files.length;
+                            updateGalleryUI();
+                            restoreUserVectors();
+                            resize();
+                            showMessage(`${files.length} Photo(s) Added`, "#059669");
+                        }
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function deleteUserTile() {
+            if (userIdx < 0 || userIdx >= userTiles.length) return;
+            userTiles.splice(userIdx, 1);
+            if (userTiles.length === 0) {
+                userIdx = -1;
+            } else {
+                userIdx = Math.max(0, userIdx - 1);
+            }
+            updateGalleryUI();
+            restoreUserVectors();
+            resize();
+            showMessage("Image Deleted", "#ef4444");
+        }
+
+        function exportToLibrary() {
+            if (userIdx < 0 || !userTiles[userIdx].calibrated) return;
+            
+            const ut = userTiles[userIdx];
+            const asp = ut.img.width / ut.img.height;
+            const sc = (asp > W / H) ? W / ut.img.width : H / ut.img.height;
+
+            tiles.push({
+                name: `Practice: ${ut.name}`,
+                url: ut.img.src,
+                img: ut.img,
+                a: { x: ut.a.x / sc, y: ut.a.y / sc },
+                b: { x: ut.b.x / sc, y: ut.b.y / sc }
+            });
+
+            showMessage("Practice material created in Library!", "#059669");
+            setTimeout(() => {
+                setMode('library');
+                idx = tiles.length - 1;
+                changePattern('tile', document.getElementById('tileBtn'));
+            }, 1000);
+        }
+
+        function updateGalleryUI() {
+            if (userTiles.length > 0) {
+                galleryControls.classList.remove('hidden');
+                galleryStatus.textContent = `Image ${userIdx + 1} of ${userTiles.length}`;
+                exportBtn.classList.toggle('hidden', !userTiles[userIdx].calibrated);
+            } else {
+                galleryControls.classList.add('hidden');
+                exportBtn.classList.add('hidden');
+            }
+        }
+
+        function nextUserTile() {
+            if (userTiles.length <= 1) return;
+            userIdx = (userIdx + 1) % userTiles.length;
+            restoreUserVectors();
+            resize();
+            updateGalleryUI();
+        }
+
+        function prevUserTile() {
+            if (userTiles.length <= 1) return;
+            userIdx = (userIdx - 1 + userTiles.length) % userTiles.length;
+            restoreUserVectors();
+            resize();
+            updateGalleryUI();
+        }
+
+        function restoreUserVectors() {
+            if (userIdx >= 0 && userIdx < userTiles.length) {
+                const t = userTiles[userIdx];
+                vA = { ...t.a }; vB = { ...t.b }; o = { ...t.origin };
+                state = 0; updateGalleryUI();
+            }
+        }
+
+        function saveUserVectors() {
+            if (userIdx >= 0 && userIdx < userTiles.length) {
+                userTiles[userIdx].a = { ...vA };
+                userTiles[userIdx].b = { ...vB };
+                userTiles[userIdx].origin = { ...o };
+                userTiles[userIdx].calibrated = true;
+                updateGalleryUI();
+            }
+        }
+
+        function initApp() {
+            loader.classList.add('hidden');
+            // Filter out any images that failed to load to prevent crashes
+            const validTiles = tiles.filter(t => t.img !== null && t.img.naturalWidth > 0);
+            tiles.length = 0;
+            tiles.push(...validTiles);
+
+            if (tiles.length > 0) {
+                tiles.sort(() => Math.random() - 0.5);
+            }
+            resize();
+            changePattern('square', document.querySelector('.pattern-btn'));
+        }
+
+        function preload() {
+            loader.classList.remove('hidden');
+            const totalToLoad = tiles.length;
+            
+            if (totalToLoad === 0) {
+                initApp();
+                return;
+            }
+
+            tiles.forEach(t => {
+                const i = new Image();
+                i.crossOrigin = "anonymous";
+                i.onload = () => {
+                    t.img = i; loaded++;
+                    loaderText.textContent = `${loaded}/${totalToLoad}`;
+                    if (loaded === totalToLoad) initApp();
+                };
+                i.onerror = () => { 
+                    loaded++; 
+                    if (loaded === totalToLoad) initApp(); 
+                };
+                i.src = t.url;
+            });
+        }
+
+        function cacheBg() {
+            if (W <= 0 || H <= 0) return;
+            bg.width = W; bg.height = H;
+            bgCtx.fillStyle = "#fff"; bgCtx.fillRect(0, 0, W, H);
+            
+            let sourceImg = null;
+            if (mode === 'upload' && userIdx >= 0 && userTiles.length > 0) {
+                sourceImg = userTiles[userIdx].img;
+            } else if (mode === 'library' && pat === 'tile' && idx >= 0 && idx < tiles.length) {
+                sourceImg = tiles[idx].img;
+            }
+
+            if (sourceImg && sourceImg.width > 0 && sourceImg.height > 0) {
+                const asp = sourceImg.width / sourceImg.height;
+                const cAsp = W / H;
+                let dw, dh, ox, oy;
+                if (asp > cAsp) {
+                    dw = W; dh = W / asp; ox = 0; oy = (H - dh) / 2;
+                } else {
+                    dh = H; dw = H * asp; ox = (W - dw) / 2; oy = 0;
+                }
+                bgCtx.drawImage(sourceImg, ox, oy, dw, dh);
+            } else if (mode === 'library') {
+                bgCtx.strokeStyle = '#94a3b8';
+                bgCtx.lineWidth = 1.2;
+                for (let i = -15; i < 15; i++) {
+                    for (let j = -15; j < 15; j++) {
+                        const lx = i * tA.x + j * tB.x + W/2;
+                        const ly = i * tA.y + j * tB.y + H/2;
+                        if (lx < -300 || lx > W + 300 || ly < -300 || ly > H + 300) continue;
+                        renderUnit(bgCtx, lx, ly);
+                    }
+                }
+            }
+        }
+
+        function syncVec() {
+            if (W <= 0 || H <= 0 || mode === 'upload' || pat !== 'tile' || idx < 0 || idx >= tiles.length) return;
+            const t = tiles[idx];
+            if (!t || !t.img) return;
+            const asp = t.img.width / t.img.height;
+            const sc = (asp > W / H) ? W / t.img.width : H / t.img.height;
+            tA = { x: t.a.x * sc, y: t.a.y * sc };
+            tB = { x: t.b.x * sc, y: t.b.y * sc };
+        }
+
+        function resize() {
+            const container = canvas.parentElement;
+            if (!container) return;
+            W = container.clientWidth;
+            H = 500;
+            canvas.width = W; canvas.height = H;
+            syncVec(); cacheBg(); draw();
+        }
+
+        function changePattern(type, btn) {
+            pat = type;
+            resetDrawing();
+            if (btn) {
+                document.querySelectorAll('.pattern-btn').forEach(b => b.classList.remove('btn-active'));
+                btn.classList.add('btn-active');
+            }
+            if (type === 'tile') {
+                if (tiles.length === 0) {
+                    showMessage("Real Tiles failed to load.", "#dc2626");
+                    nextBtn.classList.add('hidden');
+                    return;
+                }
+                nextBtn.classList.remove('hidden');
+                if (idx < 0) idx = 0;
+                syncVec();
+                showMessage(`Material: ${tiles[idx].name}`, "#4f46e5");
+            } else {
+                nextBtn.classList.add('hidden');
+                const base = 60 + Math.random() * 20;
+                switch(type) {
+                    case 'square': case 'dots': tA = {x: base, y: 0}; tB = {x: 0, y: base}; break;
+                    case 'brick': tA = {x: base * 1.6, y: 0}; tB = {x: base * 0.8, y: base * 0.7}; break;
+                    case 'hex': const s = base * 1.2; tA = {x: s, y: 0}; tB = {x: s * Math.cos(Math.PI/3), y: s * Math.sin(Math.PI/3)}; break;
+                    case 'tri': tA = {x: base, y: 0}; tB = {x: base/2, y: base * Math.sqrt(3)/2}; break;
+                    case 'oblique': tA = {x: base * 1.2, y: base * 0.2}; tB = {x: base * 0.4, y: base * 1.1}; break;
+                }
+            }
+            cacheBg(); draw();
+        }
+
+        function nextTile() {
+            if (tiles.length === 0) return;
+            idx = (idx + 1) % tiles.length;
+            syncVec(); cacheBg(); resetDrawing();
+            showMessage(`Switched: ${tiles[idx].name}`, "#4f46e5");
+        }
+
+        function renderUnit(context, x, y) {
+            context.save();
+            context.translate(x, y);
+            switch(pat) {
+                case 'square': case 'oblique':
+                    context.beginPath(); context.moveTo(0,0); context.lineTo(tA.x, tA.y);
+                    context.lineTo(tA.x + tB.x, tA.y + tB.y); context.lineTo(tB.x, tB.y);
+                    context.closePath(); context.stroke(); break;
+                case 'dots':
+                    context.fillStyle = '#6366f1'; context.beginPath(); context.arc(0,0,5,0,Math.PI*2); context.fill(); break;
+                case 'brick':
+                    context.strokeRect(-tA.x/2, -tB.y/2, tA.x, tB.y); break;
+                case 'hex':
+                    const r = tA.x / Math.sqrt(3); context.beginPath();
+                    for(let k=0; k<6; k++) {
+                        const a = k * Math.PI/3 + Math.PI/6;
+                        context.lineTo(r * Math.cos(a), r * Math.sin(a));
+                    }
+                    context.closePath(); context.stroke(); break;
+                case 'tri':
+                    context.beginPath(); context.moveTo(0,0); context.lineTo(tA.x, tA.y);
+                    context.lineTo(tB.x, tB.y); context.closePath(); context.stroke(); break;
+            }
+            context.restore();
+        }
+
+        function draw() {
+            if (W <= 0 || H <= 0) return;
+            ctx.drawImage(bg, 0, 0);
+
+            // Blank state placeholder for Upload Lab
+            if (mode === 'upload' && userTiles.length === 0) {
+                ctx.save();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.setLineDash([8, 8]);
+                ctx.strokeRect(40, 40, W - 80, H - 80);
+                
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'bold 11px Inter';
+                ctx.textAlign = 'center';
+                ctx.fillText('UPLOAD PATTERNS TO START CALIBRATION', W / 2, H / 2 - 10);
+                ctx.font = 'normal 10px Inter';
+                ctx.fillText('Drawn unit cells will appear here as a tiled preview', W / 2, H / 2 + 10);
+                ctx.restore();
+            }
+
+            // Tiling preview for calibrated uploads
+            if (mode === 'upload' && userIdx >= 0 && userTiles[userIdx].calibrated && state === 0) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(236, 72, 153, 0.4)';
+                ctx.lineWidth = 1;
+                for (let i = -10; i < 10; i++) {
+                    for (let j = -10; j < 10; j++) {
+                        const lx = i * vA.x + j * vB.x + o.x;
+                        const ly = i * vA.y + j * vB.y + o.y;
+                        if (lx < -W || lx > W*2 || ly < -H || ly > H*2) continue;
+                        ctx.beginPath();
+                        ctx.moveTo(lx, ly); ctx.lineTo(lx + vA.x, ly + vA.y);
+                        ctx.lineTo(lx + vA.x + vB.x, ly + vA.y + vB.y);
+                        ctx.lineTo(lx + vB.x, ly + vB.y); ctx.closePath();
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+            }
+
+            if (hint && mode === 'library') {
+                ctx.save();
+                const ho = {x: W/2, y: H/2};
+                ctx.beginPath(); ctx.moveTo(ho.x, ho.y);
+                ctx.lineTo(ho.x+tA.x, ho.y+tA.y); ctx.lineTo(ho.x+tA.x+tB.x, ho.y+tA.y+tB.y);
+                ctx.lineTo(ho.x+tB.x, ho.y+tB.y); ctx.closePath();
+                ctx.lineWidth = 4; ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([8, 4]);
+                ctx.stroke(); ctx.fillStyle = 'rgba(245, 158, 11, 0.15)'; ctx.fill();
+                ctx.restore();
+            }
+
+            if (state > 0 || (mode === 'upload' && userIdx >= 0 && userTiles[userIdx].calibrated)) {
+                ctx.save();
+                const currentB = (state === 2) ? {x: mouse.x - o.x, y: mouse.y - o.y} : vB;
+                
+                if (state === 2 || (vB.x !== 0 || vB.y !== 0)) {
+                    ctx.beginPath(); ctx.moveTo(o.x, o.y);
+                    ctx.lineTo(o.x + vA.x, o.y + vA.y); ctx.lineTo(o.x + vA.x + currentB.x, o.y + vA.y + currentB.y);
+                    ctx.lineTo(o.x + currentB.x, o.y + currentB.y); ctx.closePath();
+                    ctx.fillStyle = mode === 'library' ? 'rgba(79, 70, 229, 0.2)' : 'rgba(236, 72, 153, 0.2)'; 
+                    ctx.fill();
+                }
+
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = mode === 'library' ? '#4f46e5' : '#db2777'; 
+                ctx.fillStyle = ctx.strokeStyle;
+                arrow(ctx, o.x, o.y, o.x + vA.x, o.y + vA.y, "a");
+
+                if (state === 2 || (vB.x !== 0 || vB.y !== 0)) {
+                    ctx.strokeStyle = '#ef4444'; ctx.fillStyle = '#ef4444';
+                    arrow(ctx, o.x, o.y, o.x + currentB.x, o.y + currentB.y, "b");
+                }
+                
+                ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI*2); ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function arrow(c, x1, y1, x2, y2, l) {
+            const h = 12; const a = Math.atan2(y2-y1, x2-x1);
+            c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+            c.beginPath(); c.moveTo(x2, y2);
+            c.lineTo(x2 - h * Math.cos(a-Math.PI/7), y2 - h * Math.sin(a-Math.PI/7));
+            c.lineTo(x2 - h * Math.cos(a+Math.PI/7), y2 - h * Math.sin(a+Math.PI/7));
+            c.closePath(); c.fill();
+            if(l) {
+                c.font = 'bold 16px serif'; c.fillStyle = c.strokeStyle;
+                c.fillText(l + "⃗", x2 + 12 * Math.cos(a), y2 + 12 * Math.sin(a));
+            }
+        }
+
+        function handleStart(e) {
+            if (mode === 'upload' && userTiles.length === 0) return;
+            const p = getCoords(e);
+            if (state === 0) {
+                o = p; state = 1; vA = {x: 0, y: 0}; vB = {x: 0, y: 0}; updateHUD();
+            } else if (state === 2) {
+                vB = {x: p.x - o.x, y: p.y - o.y};
+                check();
+            }
+            draw();
+        }
+
+        function handleMove(e) {
+            mouse = getCoords(e);
+            if (state === 1) {
+                vA = {x: mouse.x - o.x, y: mouse.y - o.y};
+                draw();
+            } else if (state === 2) {
+                draw();
+            }
+        }
+
+        function handleEnd() {
+            if (state === 1) {
+                if (Math.hypot(vA.x, vA.y) > 20) {
+                    state = 2; updateHUD();
+                } else { state = 0; }
+            }
+            draw();
+        }
+
+        function check() {
+            if (mode === 'upload') {
+                saveUserVectors();
+                showMessage("Calibration Set! View tiled preview below.", "#db2777");
+                state = 0; updateHUD();
+                return;
+            }
+
+            if (tiles.length === 0) return;
+            const detT = tA.x * tB.y - tA.y * tB.x;
+            if (Math.abs(detT) < 1e-5) return;
+
+            const getLatticeCoords = (v) => {
+                const n = (v.x * tB.y - v.y * tB.x) / detT;
+                const m = (tA.x * v.y - tA.y * v.x) / detT;
+                return { n, m };
+            };
+
+            const coordsA = getLatticeCoords(vA);
+            const coordsB = getLatticeCoords(vB);
+            
+            const isInteger = (num) => Math.abs(num - Math.round(num)) < 0.25;
+            const drawnArea = vA.x * vB.y - vA.y * vB.x;
+            const areaRatio = Math.abs(drawnArea / detT);
+            const isPrimitiveArea = Math.abs(areaRatio - 1.0) < 0.3;
+
+            if (isInteger(coordsA.n) && isInteger(coordsA.m) && isInteger(coordsB.n) && isInteger(coordsB.m) && isPrimitiveArea) {
+                score += 100; scoreDisplay.textContent = score;
+                showMessage("Primitive Basis Verified! ✓", "#059669");
+                setTimeout(() => { 
+                    if(pat === 'tile') nextTile(); 
+                    else changePattern(pat); 
+                }, 1200);
+            } else {
+                showMessage(areaRatio > 1.5 ? "Too large! Find a smaller unit." : "Mismatch. Try again!", "#dc2626");
+                setTimeout(resetDrawing, 800);
+            }
+        }
+
+        function updateHUD() {
+            s1.className = `step-indicator px-4 py-2 rounded-xl text-[11px] font-bold tracking-wide ${state === 1 ? 'active-step' : 'bg-slate-100 text-slate-400'}`;
+            s2.className = `step-indicator px-4 py-2 rounded-xl text-[11px] font-bold tracking-wide ${state === 2 ? 'active-step' : 'bg-slate-100 text-slate-400'}`;
+        }
+
+        function showHint() {
+            if (mode === 'upload') {
+                showMessage("Draw vectors matching the repeating spacing.", "#db2777");
+                return;
+            }
+            if (hint) return;
+            hint = true; draw();
+            setTimeout(() => { hint = false; draw(); }, 1500);
+        }
+
+        function resetDrawing() {
+            state = 0; vA = {x:0, y:0}; vB = {x:0, y:0}; 
+            if (mode === 'upload' && userIdx >= 0) {
+                userTiles[userIdx].calibrated = false;
+                updateGalleryUI();
+            }
+            updateHUD(); draw();
+        }
+
+        function getCoords(e) {
+            const r = canvas.getBoundingClientRect();
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: cx - r.left, y: cy - r.top };
+        }
+
+        function showMessage(t, c) {
+            msgBox.textContent = t; msgBox.style.backgroundColor = c;
+            msgBox.classList.remove('opacity-0', 'scale-90', 'translate-y-2');
+            msgBox.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+            setTimeout(() => {
+                msgBox.classList.add('opacity-0', 'scale-90', 'translate-y-2');
+                msgBox.classList.remove('opacity-100', 'scale-100', 'translate-y-0');
+            }, 2000);
+        }
+
+        window.addEventListener('resize', resize);
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, {passive: false});
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e); }, {passive: false});
+        canvas.addEventListener('touchend', handleEnd);
+
+        preload();
+    </script>
+</body>
+</html>
